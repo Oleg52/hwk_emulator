@@ -227,6 +227,22 @@ FT_STATUS __stdcall FT_Purge_Hook(
 	return ret;
 }
 
+typedef FT_STATUS (__stdcall *FT_SetDataCharacteristics_t)(FT_HANDLE, BYTE, BYTE, BYTE);
+FT_SetDataCharacteristics_t FT_SetDataCharacteristicsOrigFunc = NULL;
+
+FT_STATUS __stdcall FT_SetDataCharacteristics_Hook(FT_HANDLE ftHandle, BYTE uWordLength, BYTE uStopBits, BYTE uParity)
+{
+	FT_STATUS result = FT_SetDataCharacteristicsOrigFunc(ftHandle, uWordLength, uStopBits, uParity);
+	// fix for driver on win 11
+	if (result != 0 && uStopBits == 1)
+	{
+		uStopBits = 0;
+		result = FT_SetDataCharacteristicsOrigFunc(ftHandle, uWordLength, uStopBits, uParity);
+	}
+
+	return result;
+}
+
 typedef FT_STATUS (__stdcall *FT_Read_t)(FT_HANDLE, void*, DWORD, unsigned int*);
 FT_Read_t FT_ReadOrigFunc = NULL;
 
@@ -1141,6 +1157,7 @@ void InstallHooks()
 	EatHookFunction(hModule, "FT_GetDeviceInfo", (void**)&FT_GetDeviceInfoOrigFunc, (void*)FT_GetDeviceInfo_Hook, TRUE);
 	EatHookFunction(hModule, "FT_ListDevices", (void**)&FT_ListDevicesOrigFunc, (void*)FT_ListDevices_Hook, TRUE);
 	EatHookFunction(hModule, "FT_OpenEx", (void**)&FT_OpenExOrigFunc, (void*)FT_OpenEx_Hook, TRUE);
+	EatHookFunction(hModule, "FT_SetDataCharacteristics", (void**)&FT_SetDataCharacteristicsOrigFunc, (void*)FT_SetDataCharacteristics_Hook, TRUE);
 
 	IatHookFunction("kernel32.dll", "DeviceIoControl", (void**)&DeviceIoControlOrigFunc, (void*)DeviceIoControl_Hook, FALSE);
 	IatHookFunction("kernel32.dll", "CreateFileA", (void**)&CreateFileAOrigFunc, (void*)CreateFileA_Hook, TRUE);
